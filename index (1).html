@@ -1,0 +1,1857 @@
+<!doctype html>
+<html lang="pt-BR" class="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPASEX IA - Quantum OS Neural Assistant</title>
+<meta name="description" content="SPASEX IA - Quantum OS Neural Assistant">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config={darkMode:'class',theme:{extend:{}}};
+</script>
+<script type="importmap">
+{"imports":{"react":"https://esm.sh/react@19.0.1","react-dom/client":"https://esm.sh/react-dom@19.0.1/client?external=react","lucide-react":"https://esm.sh/lucide-react@0.546.0?external=react","three":"https://esm.sh/three@0.187.0"}}
+</script>
+<script src="https://unpkg.com/@babel/standalone@7.27.0/babel.min.js"></script>
+<style>html,body,#root{margin:0;min-height:100%;width:100%;background:#212121}*{box-sizing:border-box}body{min-height:100vh}</style>
+</head>
+<body><div id="root"></div>
+<script type="text/babel" data-type="module" data-presets="typescript,react">
+import React, { useState, useEffect, useRef } from 'react';
+import {createRoot} from 'react-dom/client';
+import { 
+  Cpu, Globe, Terminal, Shield, Zap, Folder, Camera, Settings, 
+  Send, Mic, MicOff, RefreshCw, Play, CheckCircle2, AlertCircle, 
+  HardDrive, Wifi, Activity, Sparkles, Layers, Code, Image as ImageIcon,
+  Video, Menu, X, ChevronLeft, ChevronRight, Search, Plus, Trash2, Volume2, VolumeX, Copy, Check, Download, VideoOff, User, Paperclip, FileText, Music, ZoomIn, Brain, BookmarkPlus, Radio, Sliders, Gauge, Film, PlayCircle
+} from 'lucide-react';
+import * as THREE from 'three';
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  timestamp: string;
+  steps?: { title: string; status: string }[];
+  attachment?: { name: string; type: string; url?: string };
+  imageGenerated?: { url: string; prompt: string };
+  videoGenerated?: { url: string; prompt: string; title: string; duration?: string };
+}
+
+interface MemoryItem {
+  id: string;
+  category: string;
+  text: string;
+  timestamp: string;
+}
+
+interface FileItem {
+  name: string;
+  type: 'folder' | 'file';
+  size?: string;
+  modified: string;
+}
+
+// Biblioteca cinematográfica local: combinações estruturadas, sem API ou conexão.
+const VIDEO_SCENES = [
+  'uma personagem atravessando uma cidade futurista sob chuva', 'um produto apresentado em um estúdio minimalista',
+  'uma paisagem natural ao nascer do sol', 'uma perseguição em uma estrada deserta',
+  'uma nave explorando um planeta desconhecido', 'um retrato emocional em um ambiente intimista',
+  'uma cidade histórica movimentada', 'uma criatura fantástica surgindo de uma névoa',
+  'uma sequência esportiva de alta energia', 'uma cena documental de vida selvagem'
+];
+const VIDEO_CAMERAS = [
+  'plano geral com composição em terços', 'close-up com profundidade de campo rasa', 'travelling lateral suave',
+  'dolly-in lento e controlado', 'grua revelando o cenário', 'câmera na mão com movimento orgânico',
+  'plano sobre o ombro', 'órbita de 180 graus ao redor do sujeito', 'plano baixo com perspectiva dramática',
+  'macro com foco preciso no detalhe'
+];
+const VIDEO_LIGHTS = [
+  'luz dourada de fim de tarde', 'contraluz suave com recorte', 'iluminação difusa de céu nublado',
+  'luz volumétrica atravessando partículas', 'luz lateral de alto contraste', 'neon refletido em superfícies molhadas',
+  'luz natural de janela', 'iluminação de estúdio em três pontos', 'silhueta contra fundo luminoso',
+  'luz fria azulada com sombras profundas'
+];
+const VIDEO_KNOWLEDGE = VIDEO_SCENES.flatMap((scene, si) => VIDEO_CAMERAS.flatMap((camera, ci) => VIDEO_LIGHTS.map((light, li) => ({
+  id: `cine-${si}-${ci}-${li}`, scene, camera, light,
+  text: `Para ${scene}, use ${camera} e ${light}. Preserve a continuidade espacial, a direção do movimento e a identidade visual entre os planos.`
+}))));
+
+// ChatGPT Voice Mode Orb / 4D Realistic Avatar using Three.js
+function ChatGPTOrbAvatar({ isThinking, isListening, isSpeaking }: { isThinking: boolean; isListening: boolean; isSpeaking: boolean }) {
+  const mountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.1, 1000);
+    camera.position.z = 4.0;
+
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    mount.appendChild(renderer.domElement);
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const orbGeo = new THREE.SphereGeometry(1.4, 64, 64);
+    const primaryColor = 0x00f3ff;
+    const secondaryColor = isSpeaking ? 0x00ff88 : isListening ? 0xff0055 : 0xff3399;
+
+    const orbMat = new THREE.MeshPhysicalMaterial({
+      color: primaryColor,
+      emissive: secondaryColor,
+      emissiveIntensity: 0.5,
+      roughness: 0.2,
+      metalness: 0.1,
+      transmission: 0.6,
+      transparent: true,
+      opacity: 0.9,
+      wireframe: false
+    });
+    const orbMesh = new THREE.Mesh(orbGeo, orbMat);
+    group.add(orbMesh);
+
+    const ringGeo = new THREE.TorusGeometry(1.8, 0.015, 16, 100);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: primaryColor,
+      transparent: true,
+      opacity: 0.5
+    });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    group.add(ringMesh);
+
+    let animationFrameId: number;
+    let clock = new THREE.Clock();
+
+    const animate = () => {
+      animationFrameId = requestAnimationFrame(animate);
+      const elapsedTime = clock.getElapsedTime();
+
+      orbMesh.rotation.y = elapsedTime * 0.4;
+      ringMesh.rotation.x = elapsedTime * 0.5;
+      ringMesh.rotation.y = elapsedTime * 0.7;
+
+      if (isThinking || isListening || isSpeaking) {
+        const speed = isSpeaking ? 18 : 12;
+        const scale = 1 + Math.sin(elapsedTime * speed) * 0.28;
+        group.scale.set(scale, scale, scale);
+      } else {
+        const scale = 1 + Math.sin(elapsedTime * 2.5) * 0.08;
+        group.scale.set(scale, scale, scale);
+      }
+
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    const handleResize = () => {
+      if (!mount) return;
+      camera.aspect = mount.clientWidth / mount.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
+    };
+
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(animationFrameId);
+      if (mount.contains(renderer.domElement)) {
+        mount.removeChild(renderer.domElement);
+      }
+      renderer.dispose();
+    };
+  }, [isThinking, isListening, isSpeaking]);
+
+  return <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />;
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<'chat' | 'memory' | 'browser' | 'automator' | 'vision' | 'video' | 'terminal' | 'files' | 'settings'>('chat');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [voiceGender] = useState<'female'>('female');
+
+  // Adjustable Speech Speed (Rate) and Voice Tone Pitch
+  const [speechRate, setSpeechRate] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('spasex_speech_rate');
+      if (saved) return parseFloat(saved);
+    } catch (e) {}
+    return 1.0;
+  });
+
+
+  const [femalePitch, setFemalePitch] = useState<number>(1.05);
+  const [voiceTunerOpen, setVoiceTunerOpen] = useState(false);
+
+  const updateSpeechRate = (val: number) => {
+    const clamped = Math.max(0.5, Math.min(2.0, Number(val.toFixed(2))));
+    setSpeechRate(clamped);
+    try { localStorage.setItem('spasex_speech_rate', clamped.toString()); } catch (e) {}
+  };
+
+
+  // Dynamic voices list from Web Speech API
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    const updateVoices = () => {
+      if ('speechSynthesis' in window) {
+        const v = window.speechSynthesis.getVoices();
+        if (v && v.length > 0) {
+          setAvailableVoices(v);
+        }
+      }
+    };
+    updateVoices();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = updateVoices;
+    }
+  }, []);
+
+  // Memories persistent state
+  const [memories, setMemories] = useState<MemoryItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('spasex_memories');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return [
+      { id: '1', category: 'Identidade', text: 'Nome: SPASEX IA — Ultra inteligente com capacidades de Gemini e Lovable', timestamp: 'Inicial' },
+      { id: '2', category: 'Preferência', text: 'Voz suave e natural em português com modulação agradável', timestamp: 'Inicial' },
+      { id: '3', category: 'Operação', text: 'Conexão ativa com microfone, câmera ao vivo e memória persistente', timestamp: 'Inicial' }
+    ];
+  });
+
+  const [newMemCategory, setNewMemCategory] = useState('Preferência');
+  const [newMemText, setNewMemText] = useState('');
+
+  // Messages persistent state
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: '1',
+      role: 'assistant',
+      text: 'Olá! Eu sou a **SPASEX IA**. Agora estou equipada com **voz feminina suave**, **controle de velocidade de fala** (0.5x a 2.0x), **leitura de fotos, áudios e arquivos**, e capacidade de **gerar imagens e vídeos em alta resolução**!',
+      timestamp: new Date().toLocaleTimeString(),
+      steps: [
+        { title: 'Conexão quântica estabelecida', status: 'completed' },
+        { title: 'Voz feminina suave e velocidade calibradas', status: 'completed' },
+        { title: 'Leitor de imagens, arquivos e áudios ativo', status: 'completed' },
+        { title: 'Gerador de imagens e vídeos integrado', status: 'completed' }
+      ]
+    }
+  ]);
+
+  const [inputMessage, setInputMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [systemMode, setSystemMode] = useState('Maximum Efficiency');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+
+  // Attachment state
+  const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
+  const [currentAttachment, setCurrentAttachment] = useState<{ name: string; type: string; url?: string } | null>(null);
+
+  // Image modal lightbox state
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+
+  // Voice recognition state
+  const [isListening, setIsListening] = useState(false);
+  const [mediaErrorMsg, setMediaErrorMsg] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  // Camera state
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [cpuUsage, setCpuUsage] = useState(14);
+  const [ramUsage, setRamUsage] = useState(28);
+  const [networkPing, setNetworkPing] = useState(12);
+
+  // Browser state
+  const [browserUrl, setBrowserUrl] = useState('https://spasex.ia/search');
+  const [browserSearchQuery, setBrowserSearchQuery] = useState('');
+  const [browserResults, setBrowserResults] = useState<any[]>([]);
+
+  // Video Generator state
+  const [videoPrompt, setVideoPrompt] = useState('A futuristic rocket launching into deep space at sunset with glowing quantum warp trails.');
+  const [videoStyle, setVideoStyle] = useState('Cinematic 4K');
+  const [videoDuration, setVideoDuration] = useState('5s');
+  const [videoMode, setVideoMode] = useState<'short' | 'story'>('short');
+  const [videoWorkerUrl, setVideoWorkerUrl] = useState(() => localStorage.getItem('spasex_video_worker_url') || 'https://spasex-ia-server.ikevillynsantos.workers.dev');
+  const [videoStatusMessage, setVideoStatusMessage] = useState('');
+  const [generatingVideo, setGeneratingVideo] = useState(false);
+  const [videoResult, setVideoResult] = useState<any | null>(null);
+  const [videoMemoryQuery, setVideoMemoryQuery] = useState('cinematográfico');
+  const [videoMemoryNotes, setVideoMemoryNotes] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('spasex_video_memory_notes') || '[]'); } catch { return []; }
+  });
+  const [videoMemoryDraft, setVideoMemoryDraft] = useState('');
+  const [videoLocalPlan, setVideoLocalPlan] = useState('');
+
+  // Terminal state
+  const [terminalLogs, setTerminalLogs] = useState<string[]>([
+    'SPASEX IA Kernel v9.4.2 [Natural Voice & Real-Time Hardware Online]',
+    'Audio & Webcam drivers initialized.',
+    'Speech recognition ready.'
+  ]);
+  const [terminalInput, setTerminalInput] = useState('');
+
+  // Vision state
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [visionPrompt, setVisionPrompt] = useState('Analise esta imagem em detalhe.');
+  const [visionResult, setVisionResult] = useState<string | null>(null);
+  const [analyzingVision, setAnalyzingVision] = useState(false);
+
+  // Files state
+  const [files, setFiles] = useState<FileItem[]>([
+    { name: 'neural_memory_db.dat', type: 'file', size: '2.8 MB', modified: 'Agora' },
+    { name: 'quantum_core_backup.dat', type: 'file', size: '1.4 GB', modified: 'Hoje, 14:20' },
+    { name: 'neural_weights_v4.bin', type: 'file', size: '4.8 GB', modified: 'Hoje, 11:05' }
+  ]);
+
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCpuUsage(Math.floor(12 + Math.random() * 18));
+      setRamUsage(Math.floor(26 + Math.random() * 6));
+      setNetworkPing(Math.floor(8 + Math.random() * 10));
+    }, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
+
+  // Save memories to localStorage
+  const saveMemories = (mems: MemoryItem[]) => {
+    setMemories(mems);
+    try {
+      localStorage.setItem('spasex_memories', JSON.stringify(mems));
+    } catch (e) {}
+  };
+
+  const handleAddMemory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMemText.trim()) return;
+    const newMem: MemoryItem = {
+      id: Date.now().toString(),
+      category: newMemCategory,
+      text: newMemText.trim(),
+      timestamp: new Date().toLocaleDateString()
+    };
+    saveMemories([newMem, ...memories]);
+    setNewMemText('');
+  };
+
+  const handleDeleteMemory = (id: string) => {
+    saveMemories(memories.filter(m => m.id !== id));
+  };
+
+  const handleClearAllMemories = () => {
+    if (confirm('Tem certeza de que deseja apagar todas as memórias da SPASEX IA?')) {
+      saveMemories([]);
+    }
+  };
+
+  // Toggle voice mute with instant cancel
+  const toggleVoiceMute = () => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+    setVoiceEnabled(prev => !prev);
+  };
+
+  // ENGINE DE SÍNTESE DE VOZ FEMININA SUAVE COM VELOCIDADE AJUSTÁVEL
+  const speakText = (text: string, customRate?: number, customPitch?: number) => {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+
+    // Clean markdown asterisks and code symbols for natural spoken speech
+    const cleanSpeechText = text
+      .replace(/\*\*(.*?)\*\*/g, '$1')
+      .replace(/\*(.*?)\*/g, '$1')
+      .replace(/`{1,3}[\s\S]*?`{1,3}/g, 'código')
+      .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+      .replace(/[#_~]/g, '');
+
+    const utterance = new SpeechSynthesisUtterance(cleanSpeechText);
+    utterance.lang = 'pt-BR';
+
+    // Speed Rate calibration
+    const rateToUse = customRate !== undefined ? customRate : speechRate;
+    utterance.rate = Math.max(0.5, Math.min(2.0, rateToUse));
+
+    // Somente voz feminina suave; a opção de voz masculina foi removida.
+    utterance.pitch = customPitch !== undefined ? customPitch : femalePitch;
+
+    const voices = availableVoices.length > 0 ? availableVoices : window.speechSynthesis.getVoices();
+    const ptVoices = voices.filter(v => v.lang.includes('pt') || v.lang.includes('BR') || v.lang.includes('pt-PT'));
+
+    const isFemaleVoiceName = (name: string) => {
+      const lower = name.toLowerCase();
+      return (
+        lower.includes('google português') ||
+        lower.includes('luciana') ||
+        lower.includes('leticia') ||
+        lower.includes('letícia') ||
+        lower.includes('francisca') ||
+        lower.includes('maria') ||
+        lower.includes('heloisa') ||
+        lower.includes('heloísa') ||
+        lower.includes('vitoria') ||
+        lower.includes('vitória') ||
+        lower.includes('zira') ||
+        lower.includes('female') ||
+        lower.includes('mulher') ||
+        lower.includes('feminina') ||
+        lower.includes('afs') ||
+        lower.includes('raquel') ||
+        lower.includes('fernanda') ||
+        lower.includes('camila')
+      );
+    };
+
+    if (ptVoices.length > 0) {
+      let selected: SpeechSynthesisVoice | undefined;
+
+      selected =
+        ptVoices.find(v => isFemaleVoiceName(v.name)) ||
+        ptVoices.find(v => v.name.toLowerCase().includes('google')) ||
+        ptVoices[0];
+
+      if (selected) {
+        utterance.voice = selected;
+      }
+    }
+
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+
+    window.speechSynthesis.speak(utterance);
+  };
+
+  // MICROFONE: requer contexto seguro, permissão e suporte do navegador à Web Speech API.
+  const toggleMicrophone = async () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (isListening) {
+      try { recognitionRef.current?.stop(); } catch (e) {}
+      setIsListening(false);
+      return;
+    }
+
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setMediaErrorMsg("Para usar o microfone, abra o app em HTTPS ou localhost e permita o acesso ao microfone.");
+      return;
+    }
+    if (!SpeechRecognition) {
+      setMediaErrorMsg("Este navegador não oferece reconhecimento de fala compatível. Tente uma versão atualizada do Google Chrome.");
+      return;
+    }
+
+    let permissionStream: MediaStream | null = null;
+    try {
+      permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      permissionStream.getTracks().forEach(track => track.stop());
+      permissionStream = null;
+
+      const recognition = new SpeechRecognition();
+      recognitionRef.current = recognition;
+      recognition.lang = 'pt-BR';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => { setIsListening(true); setMediaErrorMsg(null); };
+      recognition.onresult = (event: any) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+        if (transcript.trim()) setInputMessage(transcript.trim());
+      };
+      recognition.onerror = (event: any) => {
+        const messages: Record<string, string> = {
+          'not-allowed': 'A permissão do microfone foi negada. Libere o microfone nas permissões do navegador.',
+          'no-speech': 'Não detectei fala. Tente falar novamente.',
+          'audio-capture': 'Não foi possível acessar o microfone do aparelho.',
+          'network': 'O serviço de reconhecimento de voz está indisponível. Verifique sua conexão.'
+        };
+        setMediaErrorMsg(messages[event.error] || `Falha no reconhecimento de voz: ${event.error || 'erro desconhecido'}.`);
+        setIsListening(false);
+      };
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+    } catch (err: any) {
+      if (permissionStream) permissionStream.getTracks().forEach(track => track.stop());
+      console.error('Falha no microfone:', err);
+      const message = err?.name === 'NotAllowedError' ? 'Acesso ao microfone negado. Ative a permissão nas configurações do navegador.' :
+        err?.name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.' :
+        'Não foi possível iniciar o microfone. Verifique as permissões e tente novamente.';
+      setMediaErrorMsg(message);
+      setIsListening(false);
+    }
+  };
+
+  // FULLY FUNCTIONAL LIVE WEBCAM CAMERA
+  const toggleCamera = async () => {
+    if (cameraOpen) {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        setCameraStream(null);
+      }
+      setCameraOpen(false);
+    } else {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        setMediaErrorMsg("Para abrir a câmera, execute o app em HTTPS ou localhost e permita o acesso à câmera.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false 
+        });
+        setCameraStream(stream);
+        setCameraOpen(true);
+      } catch (err: any) {
+        console.error('Falha na câmera:', err);
+        setMediaErrorMsg(err?.name === 'NotAllowedError' ? 'Acesso à câmera negado. Libere a permissão nas configurações do navegador.' : err?.name === 'NotFoundError' ? 'Nenhuma câmera foi encontrada neste aparelho.' : 'Não foi possível abrir a câmera. Verifique as permissões e tente novamente.');
+      }
+    }
+  };
+
+  // SNAPSHOT & DIRECT ANALYSIS BY SPASEX IA
+  const captureCameraSnapshot = () => {
+    if (!videoRef.current || !canvasRef.current) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      setSelectedImage(dataUrl);
+      const snapshotAttachment = { name: `camera_snapshot_${Date.now()}.jpg`, type: 'image', url: dataUrl };
+      setCurrentAttachment(snapshotAttachment);
+      toggleCamera();
+      
+      // Automatically send to SPASEX IA for instant visual analysis!
+      handleSendMessage("Analise a imagem que capturei pela câmera. Descreva apenas o que conseguir identificar.", snapshotAttachment);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, fileType: string) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const url = reader.result as string;
+        setCurrentAttachment({ name: file.name, type: fileType, url });
+        if (fileType === 'image') setSelectedImage(url);
+      };
+      reader.readAsDataURL(file);
+    }
+    setAttachmentMenuOpen(false);
+  };
+
+  const handleCopyText = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  // SEND MESSAGE WITH PROPER ATTACHMENT & MEMORY PASSING
+  const handleSendMessage = async (textToSend?: string, attachmentOverride?: any) => {
+    const text = textToSend || inputMessage;
+    const attachmentToSend = attachmentOverride !== undefined ? attachmentOverride : currentAttachment; // Preserve explicit camera/file attachment
+    if (!text.trim() && !attachmentToSend) return;
+
+    // Stop listening when sending
+    if (isListening && recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch (e) {}
+      setIsListening(false);
+    }
+
+    const userMsg: ChatMessage = {
+      id: Date.now().toString(),
+      role: 'user',
+      text: text || (attachmentToSend?.type === 'image' ? '[Imagem enviada]' : `[Anexo: ${attachmentToSend?.name}]`),
+      timestamp: new Date().toLocaleTimeString(),
+      attachment: attachmentToSend || undefined
+    };
+
+    setMessages(prev => {
+      const updated = [...prev, userMsg];
+      try { localStorage.setItem('spasex_messages', JSON.stringify(updated.slice(-30))); } catch (e) {}
+      return updated;
+    });
+
+    if (!textToSend) setInputMessage('');
+    setCurrentAttachment(null);
+    setLoading(true);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: text,
+          history: messages.slice(-10).map(m => ({ role: m.role, text: m.text })),
+          systemMode,
+          attachment: attachmentToSend || undefined,
+          memories: memories
+        })
+      });
+      if (!res.ok) throw new Error(`Servidor indisponível (${res.status}).`);
+      const data = await res.json();
+
+      const botMsg: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        text: data.reply || 'Processamento concluído.',
+        timestamp: new Date().toLocaleTimeString(),
+        steps: data.steps || [],
+        imageGenerated: data.imageGenerated || undefined,
+        videoGenerated: data.videoGenerated || undefined
+      };
+
+      setMessages(prev => {
+        const updated = [...prev, botMsg];
+        try { localStorage.setItem('spasex_messages', JSON.stringify(updated.slice(-30))); } catch (e) {}
+        return updated;
+      });
+
+      // Auto save newly detected memory
+      if (data.newMemory && data.newMemory.text) {
+        const autoMem: MemoryItem = {
+          id: Date.now().toString(),
+          category: data.newMemory.category || 'Fato',
+          text: data.newMemory.text,
+          timestamp: new Date().toLocaleDateString()
+        };
+        saveMemories([autoMem, ...memories]);
+      }
+
+      speakText(botMsg.text);
+    } catch (err) {
+      setMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        text: 'Não consegui conectar ao motor de IA. Este HTML precisa estar ligado a um servidor/API de conversa para gerar respostas; microfone e câmera, quando autorizados pelo navegador, não substituem essa conexão.',
+        timestamp: new Date().toLocaleTimeString()
+      }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBrowserSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!browserSearchQuery) return;
+    setLoading(true);
+    try {
+      const res = await fetch('/api/execute-task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          taskType: 'web_search',
+          payload: { query: browserSearchQuery }
+        })
+      });
+      const data = await res.json();
+      setBrowserResults(data.data || []);
+      setBrowserUrl(`https://spasex.ia/search?q=${encodeURIComponent(browserSearchQuery)}`);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const buildLocalVideoPlan = () => {
+    const query = (videoPrompt + ' ' + videoMemoryQuery).toLowerCase();
+    const terms = query.split(/\s+/).filter(Boolean);
+    const ranked = VIDEO_KNOWLEDGE.map(item => ({ item, score: terms.reduce((n, term) => n + (item.text.toLowerCase().includes(term) ? 1 : 0), 0) }))
+      .sort((a, b) => b.score - a.score).slice(0, 6).map(x => x.item);
+    const refs = ranked.length ? ranked : VIDEO_KNOWLEDGE.slice(0, 6);
+    const custom = videoMemoryNotes.slice(0, 8).join('\n');
+    const plan = `ROTEIRO CRIADO COM MEMÓRIA LOCAL\n\nIDEIA: ${videoPrompt}\nESTILO: ${videoStyle} | DURAÇÃO-ALVO: ${videoDuration}\n\nDIREÇÃO VISUAL\n${refs.map((r, i) => `${i + 1}. ${r.text}`).join('\n')}\n\nESTRUTURA SUGERIDA\n1. Abertura: estabeleça o local e o clima visual.\n2. Desenvolvimento: mostre a ação em planos médios e detalhes, mantendo continuidade.\n3. Clímax: use o movimento de câmera mais expressivo sem perder a legibilidade.\n4. Encerramento: finalize com um plano estável e uma composição memorável.\n\nCONTINUIDADE E QUALIDADE\nMantenha personagens, figurino, objetos, cenário, paleta e direção da luz consistentes entre os planos. Evite deformações, cortes de movimento, texto ilegível, flicker e mudanças involuntárias de identidade.\n\nMEMÓRIAS PESSOAIS\n${custom || 'Nenhuma nota personalizada salva.'}\n\nPROMPT CONSOLIDADO\nCrie um vídeo ${videoStyle}, duração aproximada de ${videoDuration}: ${videoPrompt}. Direção cinematográfica: ${refs.map(r => `${r.camera}, ${r.light}`).join('; ')}. Alta coerência temporal, movimento natural, composição intencional e continuidade visual em todos os quadros.`;
+    setVideoLocalPlan(plan);
+  };
+
+  const saveVideoMemoryNote = () => {
+    if (!videoMemoryDraft.trim()) return;
+    const next = [videoMemoryDraft.trim(), ...videoMemoryNotes].slice(0, 500);
+    setVideoMemoryNotes(next);
+    try { localStorage.setItem('spasex_video_memory_notes', JSON.stringify(next)); } catch (e) {}
+    setVideoMemoryDraft('');
+  };
+
+  const handleGenerateVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!videoPrompt.trim()) return;
+    if (!videoWorkerUrl.trim()) {
+      setVideoStatusMessage('Informe o endereço do servidor Cloudflare.');
+      return;
+    }
+
+    setGeneratingVideo(true);
+    setVideoResult(null);
+    setVideoStatusMessage('Enviando solicitação para a Agnes AI...');
+
+    try {
+      const base = videoWorkerUrl.trim().replace(/\/$/, '');
+      const seconds = Math.min(12, Math.max(4, Number.parseInt(videoDuration, 10) || 5));
+      const prompt = videoMode === 'story'
+        ? `${videoPrompt}. Desenvolva uma sequência narrativa cinematográfica com começo, desenvolvimento e encerramento, mantendo continuidade visual entre as cenas.`
+        : videoPrompt;
+
+      const res = await fetch(`${base}/api/generate-video`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt,
+          seconds,
+          model: 'agnes-video-2.5-flash',
+          size: '720P',
+          aspect_ratio: '16:9'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Servidor respondeu HTTP ${res.status}.`);
+
+      // A Agnes trabalha de forma assíncrona: a primeira resposta traz um ID,
+      // e o app consulta o endpoint de status até o MP4 ficar pronto.
+      const videoId = data.video_id || data.id;
+      if (!videoId) {
+        if (data.videoUrl || data.video_url) {
+          const directUrl = data.videoUrl || data.video_url;
+          setVideoResult({ title: data.title || 'Vídeo SPASEX IA', videoUrl: directUrl });
+          setVideoStatusMessage('Vídeo recebido com sucesso.');
+          return;
+        }
+        throw new Error(data.error || 'A Agnes não retornou o identificador da geração.');
+      }
+
+      const modelName = data.model_name || 'agnes-video-2.5-flash';
+      const statusUrl = `${base}/api/video-status?video_id=${encodeURIComponent(videoId)}&model_name=${encodeURIComponent(modelName)}`;
+      const maxAttempts = 60;
+      let completedVideoUrl = null;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        setVideoStatusMessage(`Vídeo em processamento na Agnes AI... verificação ${attempt + 1}/${maxAttempts}.`);
+        await new Promise(resolve => window.setTimeout(resolve, 5000));
+
+        const statusRes = await fetch(statusUrl, { method: 'GET' });
+        const statusData = await statusRes.json().catch(() => ({}));
+        if (!statusRes.ok) throw new Error(statusData.error || `Falha ao consultar o processamento (HTTP ${statusRes.status}).`);
+
+        const status = String(statusData.status || '').toLowerCase();
+        completedVideoUrl = statusData.videoUrl || statusData.video_url || statusData.url || null;
+        if (['completed', 'complete', 'succeeded', 'success', 'finished'].includes(status) && completedVideoUrl) break;
+        if (['failed', 'error', 'cancelled', 'canceled'].includes(status)) {
+          throw new Error(statusData.error || 'A Agnes não conseguiu concluir este vídeo.');
+        }
+        if (completedVideoUrl) break;
+      }
+
+      if (!completedVideoUrl) throw new Error('A geração ainda não terminou após 5 minutos. Tente consultar novamente mais tarde.');
+
+      setVideoResult({
+        title: videoMode === 'story' ? 'História gerada pela SPASEX IA' : 'Vídeo gerado pela SPASEX IA',
+        videoUrl: completedVideoUrl
+      });
+      setVideoStatusMessage('Vídeo concluído e pronto para assistir ou baixar.');
+    } catch (err: any) {
+      setVideoStatusMessage(err?.message || 'Não foi possível conectar ao servidor de vídeo.');
+    } finally {
+      setGeneratingVideo(false);
+    }
+  };
+
+  const handleTerminalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!terminalInput.trim()) return;
+    const cmd = terminalInput;
+    setTerminalInput('');
+    setTerminalLogs(prev => [...prev, `$ ${cmd}`]);
+
+    try {
+      const res = await fetch('/api/execute-task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          taskType: 'terminal_command',
+          payload: { command: cmd }
+        })
+      });
+      const data = await res.json();
+      setTerminalLogs(prev => [...prev, data.output || 'Command executed successfully.']);
+    } catch (err) {
+      setTerminalLogs(prev => [...prev, 'Error executing command.']);
+    }
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSelectedImage(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const analyzeVisionImage = async () => {
+    if (!selectedImage) return;
+    setAnalyzingVision(true);
+    setVisionResult(null);
+    try {
+      const res = await fetch('/api/vision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: selectedImage,
+          prompt: visionPrompt
+        })
+      });
+      if (!res.ok) throw new Error(`Serviço de visão indisponível (${res.status}).`);
+      const data = await res.json();
+      setVisionResult(data.analysis || data.error || 'O serviço não retornou uma análise.');
+      speakText(data.analysis || 'Análise visual concluída.');
+    } catch (err) {
+      console.error('Falha na análise visual:', err);
+      setVisionResult('A análise visual por IA não está conectada neste HTML. É necessário configurar um serviço de visão/API; a câmera pode capturar a foto, mas isso não significa que a IA consiga interpretá-la.');
+    } finally {
+      setAnalyzingVision(false);
+    }
+  };
+
+  return (
+    <div className="flex h-screen w-screen bg-[#212121] text-slate-100 font-sans overflow-hidden select-none">
+      
+      {/* LIGHTBOX FULLSCREEN IMAGE MODAL */}
+      {lightboxImage && (
+        <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 backdrop-blur-md" onClick={() => setLightboxImage(null)}>
+          <div className="relative max-w-5xl max-h-[90vh]">
+            <img src={lightboxImage} alt="Fullscreen preview" className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl" />
+            <button onClick={() => setLightboxImage(null)} className="absolute top-4 right-4 p-2 bg-black/60 hover:bg-black text-white rounded-full">
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SIDEBAR */}
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-[#171717] border-r border-slate-800/80 flex flex-col justify-between transition-all duration-300 overflow-hidden z-25 shrink-0`}>
+        <div className="w-64 flex flex-col h-full">
+          <div className="p-3 flex items-center justify-between border-b border-slate-800/80">
+            <button 
+              onClick={() => {
+                setMessages([{
+                  id: Date.now().toString(),
+                  role: 'assistant',
+                  text: 'Nova conversa iniciada. Todas as minhas memórias e configurações de voz suave continuam ativas!',
+                  timestamp: new Date().toLocaleTimeString()
+                }]);
+              }}
+              className="flex-1 flex items-center space-x-2 bg-[#212121] hover:bg-[#2a2a2a] border border-slate-700/50 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 transition-all"
+            >
+              <Plus className="w-4 h-4 text-cyan-400" />
+              <span>Novo Chat</span>
+            </button>
+            <button 
+              onClick={() => setSidebarOpen(false)}
+              className="p-2 ml-2 hover:bg-[#2a2a2a] rounded-xl text-slate-400 hover:text-white transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="flex-1 p-2 space-y-1 overflow-y-auto">
+            <div className="px-3 py-2 text-[10px] font-mono uppercase tracking-wider text-slate-500">ChatGPT Style OS</div>
+            {[
+              { id: 'chat', label: 'ChatGPT Voice & Chat', icon: Sparkles },
+              { id: 'memory', label: 'Memória Neural', icon: Brain },
+              { id: 'video', label: 'Cinematic Video Studio', icon: Video },
+              { id: 'browser', label: 'Internet Grid', icon: Globe },
+              { id: 'automator', label: 'Task Automator', icon: Zap },
+              { id: 'vision', label: 'Vision & Media AI', icon: Camera },
+              { id: 'terminal', label: 'Terminal / Shell', icon: Terminal },
+              { id: 'files', label: 'Quantum Files', icon: Folder },
+              { id: 'settings', label: 'Neural Settings', icon: Settings },
+            ].map(item => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id as any)}
+                  className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all group ${
+                    isActive 
+                      ? 'bg-[#2a2a2a] text-cyan-400 border border-slate-700/60' 
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-[#2a2a2a]/50'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                  <span>{item.label}</span>
+                  {item.id === 'memory' && (
+                    <span className="ml-auto text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.5 rounded-full font-mono">{memories.length}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-3 border-t border-slate-800/80 bg-[#171717] space-y-2 text-xs font-mono">
+            <div className="flex justify-between text-slate-400">
+              <span>Síntese de Voz</span>
+              <span className="text-cyan-400">Feminina suave</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Memória Neural</span>
+              <span className="text-purple-400">{memories.length} registros</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* MAIN VIEW */}
+      <main className="flex-1 flex flex-col bg-[#212121] relative overflow-hidden">
+        
+        {/* TOP BAR */}
+        <header className="h-14 border-b border-slate-800/60 bg-[#171717]/60 backdrop-blur-md px-4 flex items-center justify-between z-10">
+          <div className="flex items-center space-x-3">
+            {!sidebarOpen && (
+              <button 
+                onClick={() => setSidebarOpen(true)}
+                className="p-2 hover:bg-[#2a2a2a] rounded-xl text-slate-400 hover:text-white transition-colors"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
+            <div className="flex items-center space-x-2">
+              <span className="font-bold text-sm tracking-wide text-slate-200">
+                SPASEX IA <span className="text-xs font-normal text-slate-400">({activeTab.toUpperCase()})</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 sm:space-x-2.5">
+            {/* SILENCE / MUTE VOICE BUTTON */}
+            <button
+              onClick={toggleVoiceMute}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-mono flex items-center space-x-1.5 transition-all ${
+                voiceEnabled 
+                  ? 'bg-[#2a2a2a] hover:bg-[#333333] border-slate-700/60 text-slate-300' 
+                  : 'bg-rose-500/20 hover:bg-rose-500/30 border-rose-500/40 text-rose-300'
+              }`}
+              title={voiceEnabled ? "Silenciar Voz da IA (Mudo)" : "Ativar Voz da IA"}
+            >
+              {voiceEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan-400" /> : <VolumeX className="w-3.5 h-3.5 text-rose-400" />}
+              <span className="hidden sm:inline">{voiceEnabled ? 'Silenciar' : 'Silenciada'}</span>
+            </button>
+
+
+            {/* SPEED & VOICE TUNER TOGGLE BUTTON */}
+            <button
+              onClick={() => setVoiceTunerOpen(!voiceTunerOpen)}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-mono flex items-center space-x-1.5 transition-all ${
+                voiceTunerOpen
+                  ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300'
+                  : 'bg-[#2a2a2a] hover:bg-[#333333] border-slate-700/60 text-slate-300'
+              }`}
+              title="Ajustar velocidade da fala e tom da voz"
+            >
+              <Gauge className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="font-bold">{speechRate}x</span>
+              <Sliders className="w-3 h-3 text-slate-400 hidden sm:inline" />
+            </button>
+
+            {/* VOICE TEST BUTTON */}
+            <button
+              onClick={() => {
+                if (!voiceEnabled) setVoiceEnabled(true);
+                speakText("Olá! Eu sou a SPASEX IA com voz feminina suave e natural. Como posso ajudar você hoje?");
+              }}
+              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-mono flex items-center space-x-1.5 transition-all"
+              title="Ouvir teste de voz"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Testar</span>
+            </button>
+
+            {/* CAMERA BUTTON */}
+            <button
+              onClick={toggleCamera}
+              className={`p-2 rounded-xl border text-xs font-mono flex items-center space-x-1.5 transition-all ${
+                cameraOpen ? 'bg-rose-500/20 border-rose-500 text-rose-400 animate-pulse' : 'bg-[#2a2a2a] border-slate-700/60 text-slate-400 hover:text-white'
+              }`}
+              title="Abrir Câmera ao Vivo"
+            >
+              {cameraOpen ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+              <span className="hidden sm:inline">{cameraOpen ? 'Fechar' : 'Câmera'}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* FLOATING VOICE & SPEED TUNER PANEL */}
+        {voiceTunerOpen && (
+          <div className="absolute top-16 right-4 sm:right-20 w-80 sm:w-96 bg-[#171717] border border-cyan-500/40 rounded-3xl p-5 shadow-2xl z-40 space-y-4 backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <span className="text-xs font-mono text-cyan-400 uppercase tracking-wider flex items-center space-x-2 font-bold">
+                <Sliders className="w-4 h-4 text-cyan-400" />
+                <span>Ajuste de Velocidade & Voz</span>
+              </span>
+              <button onClick={() => setVoiceTunerOpen(false)} className="p-1 hover:bg-[#2a2a2a] rounded-lg text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* SPEECH SPEED RATE SLIDER & PRESETS */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="text-slate-300 font-semibold flex items-center space-x-1.5">
+                  <Gauge className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Velocidade de Fala</span>
+                </span>
+                <span className="px-2 py-0.5 bg-cyan-500/20 text-cyan-300 rounded-md font-bold text-xs">{speechRate}x</span>
+              </div>
+              <input
+                type="range"
+                min="0.5"
+                max="2.0"
+                step="0.05"
+                value={speechRate}
+                onChange={(e) => updateSpeechRate(parseFloat(e.target.value))}
+                className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+              />
+              <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                <span>0.5x (Lenta)</span>
+                <span>1.0x (Normal)</span>
+                <span>2.0x (Rápida)</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5 pt-1">
+                {[0.75, 1.0, 1.25, 1.5].map(rate => (
+                  <button
+                    key={rate}
+                    onClick={() => updateSpeechRate(rate)}
+                    className={`py-1 rounded-lg text-xs font-mono transition-all border ${
+                      speechRate === rate 
+                        ? 'bg-cyan-500/25 border-cyan-500/50 text-cyan-300 font-bold' 
+                        : 'bg-[#212121] border-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {rate}x
+                  </button>
+                ))}
+              </div>
+            </div>
+
+
+            {/* TEST SPEECH LIVE IN TUNER */}
+            <div className="border-t border-slate-800 pt-3">
+              <button
+                onClick={() => {
+                  if (!voiceEnabled) setVoiceEnabled(true);
+                  speakText(`Olá! Voz feminina suave testada com velocidade ${speechRate}x.`);
+                }}
+                className="w-full py-2 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 rounded-xl text-xs font-mono flex items-center justify-center space-x-2 transition-all font-semibold"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>Ouvir Prévia Deste Ajuste</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mediaErrorMsg && (
+          <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-300 flex items-center justify-between">
+            <span>{mediaErrorMsg}</span>
+            <button onClick={() => setMediaErrorMsg(null)} className="hover:text-white"><X className="w-3.5 h-3.5" /></button>
+          </div>
+        )}
+
+        {/* LIVE WEBCAM MODAL WINDOW */}
+        {cameraOpen && (
+          <div className="absolute top-16 right-4 sm:right-6 w-80 sm:w-96 bg-[#171717] border border-cyan-500/40 rounded-3xl p-5 shadow-2xl z-30 space-y-4 backdrop-blur-xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono text-cyan-400 uppercase tracking-wider flex items-center space-x-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+                <span className="font-bold">Câmera ao Vivo (Webcam)</span>
+              </span>
+              <button onClick={toggleCamera} className="p-1 hover:bg-[#2a2a2a] rounded-lg text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            
+            <div className="relative rounded-2xl overflow-hidden bg-black aspect-video border border-slate-800 flex items-center justify-center shadow-inner">
+              <video
+                ref={(el) => {
+                  if (el && cameraStream) {
+                    el.srcObject = cameraStream;
+                    el.play().catch(() => {});
+                  }
+                  (videoRef as any).current = el;
+                }}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover transform -scale-x-100"
+              />
+            </div>
+
+            <div className="flex space-x-2">
+              <button
+                onClick={captureCameraSnapshot}
+                className="flex-1 py-3 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:opacity-90 text-white rounded-xl text-xs font-semibold shadow-lg flex items-center justify-center space-x-2 transition-all"
+              >
+                <Camera className="w-4 h-4" />
+                <span>Tirar Foto e Perguntar à IA</span>
+              </button>
+              <button
+                onClick={toggleCamera}
+                className="px-4 py-3 bg-[#2a2a2a] hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium"
+              >
+                Fechar
+              </button>
+            </div>
+            <canvas ref={canvasRef} className="hidden" />
+          </div>
+        )}
+
+        <div className="flex-1 overflow-hidden relative flex flex-col">
+
+          {/* 1. CHAT TAB */}
+          {activeTab === 'chat' && (
+            <div className="flex-1 flex flex-col md:flex-row h-full overflow-hidden">
+              <div className="flex-1 flex flex-col h-full overflow-hidden max-w-3xl mx-auto w-full px-4">
+                <div className="flex-1 overflow-y-auto py-6 space-y-6 scrollbar-none">
+                  {messages.map((msg) => (
+                    <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-2xl rounded-2xl p-4 md:p-5 relative group ${
+                        msg.role === 'user' 
+                          ? 'bg-[#2f2f2f] text-white shadow-md' 
+                          : 'bg-[#171717] border border-slate-800 text-slate-100 shadow-xl'
+                      }`}>
+                        <div className="flex items-center justify-between mb-2 text-[11px] opacity-70 font-mono">
+                          <span className="uppercase tracking-wider font-bold">
+                            {msg.role === 'user' ? 'Você' : 'SPASEX IA (Voz Feminina Suave)'}
+                          </span>
+                          <div className="flex items-center space-x-2">
+                            <span>{msg.timestamp}</span>
+                            {msg.role === 'assistant' && (
+                              <button
+                                onClick={() => handleCopyText(msg.text, msg.id)}
+                                className="p-1 hover:bg-[#2a2a2a] rounded-lg text-slate-300 hover:text-white transition-colors"
+                              >
+                                {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* ATTACHMENT DISPLAY AS REAL IMAGE PREVIEW */}
+                        {msg.attachment && msg.attachment.type === 'image' && msg.attachment.url && (
+                          <div className="mb-3 relative group/img cursor-pointer overflow-hidden rounded-xl border border-slate-700 bg-black max-w-sm" onClick={() => setLightboxImage(msg.attachment!.url!)}>
+                            <img src={msg.attachment.url} alt={msg.attachment.name} className="w-full max-h-64 object-cover transition-transform duration-300 group-hover/img:scale-105" />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white space-x-1.5 text-xs font-mono">
+                              <ZoomIn className="w-4 h-4" />
+                              <span>Clique para Ampliar</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* ATTACHMENT DISPLAY AS AUDIO PLAYER */}
+                        {msg.attachment && msg.attachment.type === 'audio' && msg.attachment.url && (
+                          <div className="mb-3 p-3 bg-black/60 rounded-2xl border border-emerald-500/40 max-w-sm space-y-2">
+                            <div className="flex items-center space-x-2 text-xs font-mono text-emerald-400">
+                              <Music className="w-4 h-4 shrink-0" />
+                              <span className="truncate font-semibold">{msg.attachment.name}</span>
+                            </div>
+                            <audio controls src={msg.attachment.url} className="w-full h-8 rounded-lg" />
+                            <div className="text-[10px] text-emerald-400/90 font-mono flex items-center space-x-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span>Áudio lido e analisado pela IA</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* ATTACHMENT DISPLAY AS DOCUMENT CARD */}
+                        {msg.attachment && msg.attachment.type === 'document' && (
+                          <div className="mb-3 p-3 bg-black/60 rounded-2xl border border-purple-500/40 flex items-center space-x-3 text-xs font-mono text-purple-300 max-w-sm">
+                            <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center shrink-0">
+                              <FileText className="w-5 h-5 text-purple-400" />
+                            </div>
+                            <div className="truncate flex-1">
+                              <span className="font-semibold text-slate-100 block truncate">{msg.attachment.name}</span>
+                              <span className="text-[10px] text-purple-400/90">Arquivo lido e processado</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* NATIVE AI GENERATED IMAGE CARD */}
+                        {msg.imageGenerated && msg.imageGenerated.url && (
+                          <div className="mb-4 rounded-2xl overflow-hidden border border-cyan-500/40 bg-black/90 shadow-2xl max-w-md group/genImg">
+                            <div className="px-3 py-2 bg-gradient-to-r from-cyan-950/80 to-indigo-950/80 border-b border-cyan-500/30 flex items-center justify-between text-xs font-mono text-cyan-300">
+                              <span className="flex items-center space-x-1.5 font-bold">
+                                <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+                                <span>Imagem Gerada em 4K</span>
+                              </span>
+                              <a 
+                                href={msg.imageGenerated.url} 
+                                download={`spasex_image_${Date.now()}.jpg`} 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="px-2 py-1 bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 rounded-lg flex items-center space-x-1 text-[11px]"
+                                title="Baixar imagem gerada"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Baixar</span>
+                              </a>
+                            </div>
+                            <div className="relative cursor-pointer overflow-hidden" onClick={() => setLightboxImage(msg.imageGenerated!.url)}>
+                              <img src={msg.imageGenerated.url} alt={msg.imageGenerated.prompt} className="w-full max-h-80 object-cover transition-transform duration-500 group-hover/genImg:scale-105" />
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/genImg:opacity-100 transition-opacity flex items-center justify-center text-white space-x-1.5 text-xs font-mono">
+                                <ZoomIn className="w-4 h-4" />
+                                <span>Clique para Ampliar</span>
+                              </div>
+                            </div>
+                            {msg.imageGenerated.prompt && (
+                              <div className="p-2.5 bg-black/70 text-[11px] text-slate-400 font-mono italic border-t border-slate-800">
+                                Prompt: "{msg.imageGenerated.prompt}"
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* NATIVE AI GENERATED VIDEO PLAYER */}
+                        {msg.videoGenerated && msg.videoGenerated.url && (
+                          <div className="mb-4 rounded-2xl overflow-hidden border border-indigo-500/40 bg-black/95 shadow-2xl max-w-md">
+                            <div className="px-3 py-2 bg-gradient-to-r from-indigo-950/80 to-purple-950/80 border-b border-indigo-500/30 flex items-center justify-between text-xs font-mono text-indigo-300">
+                              <span className="flex items-center space-x-1.5 font-bold">
+                                <Video className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
+                                <span className="truncate max-w-[200px]">{msg.videoGenerated.title || 'Vídeo Gerado por IA'}</span>
+                              </span>
+                              <a 
+                                href={msg.videoGenerated.url} 
+                                download={`spasex_video_${Date.now()}.mp4`} 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="px-2 py-1 bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-300 rounded-lg flex items-center space-x-1 text-[11px]"
+                                title="Baixar vídeo gerado"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Baixar</span>
+                              </a>
+                            </div>
+                            <div className="aspect-video bg-black flex items-center justify-center">
+                              <video controls autoPlay loop muted playsInline src={msg.videoGenerated.url} className="w-full h-full object-cover" />
+                            </div>
+                            {msg.videoGenerated.prompt && (
+                              <div className="p-2.5 bg-black/70 text-[11px] text-slate-400 font-mono italic border-t border-slate-800">
+                                Cena: "{msg.videoGenerated.prompt}"
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        
+                        <div className="text-sm leading-relaxed whitespace-pre-wrap font-sans">
+                          {msg.text}
+                        </div>
+
+                        {msg.steps && msg.steps.length > 0 && (
+                          <div className="mt-3 pt-3 border-t border-slate-800 space-y-1.5">
+                            <p className="text-[11px] font-mono text-cyan-400 uppercase tracking-wide">
+                              Tarefas Executadas:
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {msg.steps.map((step, idx) => (
+                                <div key={idx} className="flex items-center space-x-2 bg-[#212121] px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                  <span className="text-slate-300 truncate">{step.title}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {loading && (
+                    <div className="flex justify-start">
+                      <div className="bg-[#171717] border border-slate-800 rounded-2xl p-4 flex items-center space-x-3 shadow-xl">
+                        <div className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                        <span className="text-xs font-mono text-cyan-300 animate-pulse">SPASEX IA processando resposta com velocidade {speechRate}x...</span>
+                      </div>
+                    </div>
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* LIVE SPEECH RECOGNITION STATUS BANNER */}
+                {isListening && (
+                  <div className="mb-2 p-3 bg-rose-500/15 border border-rose-500/40 rounded-2xl flex items-center justify-between text-xs font-mono text-rose-300 animate-pulse">
+                    <div className="flex items-center space-x-2">
+                      <Radio className="w-4 h-4 animate-spin text-rose-400" />
+                      <span>Ouvindo sua voz agora! Fale normalmente...</span>
+                    </div>
+                    <button onClick={toggleMicrophone} className="px-2 py-1 bg-rose-500/20 hover:bg-rose-500/40 rounded-lg text-[10px] text-white">
+                      Parar de Ouvir
+                    </button>
+                  </div>
+                )}
+
+                {/* INPUT BAR */}
+                <div className="pb-6 pt-2 relative">
+
+                  {/* ATTACHMENT MENU WITH REAL MULTIMODAL & GENERATORS */}
+                  {attachmentMenuOpen && (
+                    <div className="absolute bottom-20 left-4 bg-[#171717] border border-slate-700/80 rounded-2xl p-2 shadow-2xl z-40 w-64 space-y-1 backdrop-blur-xl">
+                      <label className="flex items-center space-x-3 px-3 py-2 hover:bg-[#2a2a2a] rounded-xl text-xs text-slate-200 cursor-pointer transition-colors">
+                        <ImageIcon className="w-4 h-4 text-cyan-400" />
+                        <span>Anexar Foto / Imagem</span>
+                        <input type="file" accept="image/*" onChange={(e) => handleFileUpload(e, 'image')} className="hidden" />
+                      </label>
+
+                      <label className="flex items-center space-x-3 px-3 py-2 hover:bg-[#2a2a2a] rounded-xl text-xs text-slate-200 cursor-pointer transition-colors">
+                        <FileText className="w-4 h-4 text-purple-400" />
+                        <span>Anexar Documento / Arquivo</span>
+                        <input type="file" accept=".txt,.pdf,.doc,.docx,.json,.js,.ts,.py,.csv,.md,.html,.css,.xml" onChange={(e) => handleFileUpload(e, 'document')} className="hidden" />
+                      </label>
+
+                      <label className="flex items-center space-x-3 px-3 py-2 hover:bg-[#2a2a2a] rounded-xl text-xs text-slate-200 cursor-pointer transition-colors">
+                        <Music className="w-4 h-4 text-emerald-400" />
+                        <span>Anexar Áudio / Gravação</span>
+                        <input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.aac,.flac" onChange={(e) => handleFileUpload(e, 'audio')} className="hidden" />
+                      </label>
+
+                      <div className="border-t border-slate-800 my-1 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInputMessage('Gere uma imagem em 4K ultra detalhada de ');
+                            setAttachmentMenuOpen(false);
+                          }}
+                          className="w-full flex items-center space-x-3 px-3 py-2 hover:bg-[#2a2a2a] rounded-xl text-xs text-cyan-300 transition-colors text-left"
+                        >
+                          <Sparkles className="w-4 h-4 text-cyan-400" />
+                          <span>Gerar Imagem com IA</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInputMessage('Gere um vídeo cinematográfico de ');
+                            setAttachmentMenuOpen(false);
+                          }}
+                          className="w-full flex items-center space-x-3 px-3 py-2 hover:bg-[#2a2a2a] rounded-xl text-xs text-indigo-300 transition-colors text-left"
+                        >
+                          <Video className="w-4 h-4 text-indigo-400" />
+                          <span>Gerar Vídeo com IA</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CURRENT ATTACHMENT PREVIEW AS IMAGE OR CHIP */}
+                  {currentAttachment && (
+                    <div className="mb-2 p-2 bg-[#2a2a2a] border border-slate-700 rounded-2xl flex items-center justify-between max-w-xs">
+                      {currentAttachment.type === 'image' && currentAttachment.url ? (
+                        <div className="flex items-center space-x-2">
+                          <img src={currentAttachment.url} alt="Thumbnail" className="w-10 h-10 rounded-lg object-cover" />
+                          <span className="text-xs font-mono text-cyan-300 truncate max-w-[160px]">{currentAttachment.name}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center space-x-2 text-xs font-mono text-cyan-300">
+                          <Paperclip className="w-4 h-4" />
+                          <span className="truncate max-w-[160px]">{currentAttachment.name}</span>
+                        </div>
+                      )}
+                      <button onClick={() => setCurrentAttachment(null)} className="p-1 hover:bg-black/30 rounded-lg text-slate-400 hover:text-rose-400">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="bg-[#2f2f2f] border border-slate-700/50 rounded-2xl p-3 shadow-2xl flex items-center space-x-2">
+                    <button
+                      type="button"
+                      onClick={() => setAttachmentMenuOpen(!attachmentMenuOpen)}
+                      className={`p-3 rounded-xl border transition-all ${
+                        attachmentMenuOpen 
+                          ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300' 
+                          : 'bg-[#171717] border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                      title="Anexar (+)"
+                    >
+                      <Plus className="w-5 h-5" />
+                    </button>
+
+                    {/* MICROPHONE BUTTON WITH ACTIVE STATUS */}
+                    <button
+                      type="button"
+                      onClick={toggleMicrophone}
+                      className={`p-3 rounded-xl border transition-all ${
+                        isListening 
+                          ? 'bg-rose-500 border-rose-400 text-white shadow-lg shadow-rose-500/50 animate-pulse' 
+                          : 'bg-[#171717] border-slate-700 text-slate-400 hover:text-white'
+                      }`}
+                      title={isListening ? "Parar de ouvir" : "Falar no microfone"}
+                    >
+                      {isListening ? <MicOff className="w-5 h-5 text-white" /> : <Mic className="w-5 h-5" />}
+                    </button>
+
+                    <textarea
+                      value={inputMessage}
+                      onChange={e => setInputMessage(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendMessage();
+                        }
+                      }}
+                      rows={1}
+                      placeholder={isListening ? "Fale agora, ouvindo sua voz..." : "Mensagem ou fale com a SPASEX IA..."}
+                      className="w-full bg-transparent border-none text-sm text-slate-100 placeholder-slate-500 outline-none resize-none px-2 py-2 max-h-32"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => handleSendMessage()}
+                      disabled={loading || (!inputMessage.trim() && !currentAttachment)}
+                      className="bg-white hover:bg-slate-200 disabled:opacity-40 text-black p-3 rounded-xl shadow-md transition-all flex items-center justify-center shrink-0"
+                    >
+                      <Send className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* VOICE ORB PANEL */}
+              <div className="hidden lg:flex w-80 bg-[#171717] border-l border-slate-800 flex-col items-center justify-between p-6">
+                <div className="w-full text-center">
+                  <span className="text-xs font-mono text-slate-400 uppercase tracking-widest">ChatGPT Voice Mode</span>
+                  <h3 className="font-bold text-slate-100 text-sm mt-1">Orb de Voz Suave & Natural</h3>
+                </div>
+
+                <div className="w-64 h-64 relative flex items-center justify-center">
+                  <div className="absolute inset-0 bg-cyan-500/5 rounded-full filter blur-2xl animate-pulse" />
+                  <ChatGPTOrbAvatar isThinking={loading} isListening={isListening} isSpeaking={isSpeaking} voiceGender={voiceGender} />
+                </div>
+
+                <div className="w-full bg-[#212121] border border-slate-800 rounded-2xl p-4 text-xs space-y-2.5 font-mono">
+                  <div className="flex justify-between text-slate-400">
+                    <span>Microfone</span>
+                    <span className={isListening ? 'text-rose-400 font-bold animate-pulse' : 'text-emerald-400'}>
+                      {isListening ? 'Ouvindo Você...' : 'Pronto'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-400">
+                    <span>Síntese</span>
+                    <span className="text-cyan-400">Voz Feminina suave</span>
+                  </div>
+                  <div className="flex justify-between text-slate-400">
+                    <span>Memória</span>
+                    <span className="text-purple-400">{memories.length} fatos salvos</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. MEMÓRIA NEURAL TAB */}
+          {activeTab === 'memory' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-100 flex items-center space-x-2">
+                      <Brain className="w-7 h-7 text-purple-400" />
+                      <span>Memória Neural de Longo Prazo</span>
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-1">
+                      A SPASEX IA armazena dados permanentemente no navegador e os consulta em todas as conversas.
+                    </p>
+                  </div>
+                  {memories.length > 0 && (
+                    <button
+                      onClick={handleClearAllMemories}
+                      className="px-3 py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 rounded-xl text-xs font-mono border border-rose-500/30 flex items-center space-x-1.5 transition-all"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Limpar Todas as Memórias</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+                  <h3 className="text-sm font-semibold text-slate-200 flex items-center space-x-2">
+                    <BookmarkPlus className="w-4 h-4 text-cyan-400" />
+                    <span>Adicionar Fato à Memória da IA</span>
+                  </h3>
+                  <form onSubmit={handleAddMemory} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <select
+                        value={newMemCategory}
+                        onChange={e => setNewMemCategory(e.target.value)}
+                        className="bg-[#212121] border border-slate-700/60 rounded-xl px-3 py-2.5 text-xs text-slate-200 outline-none"
+                      >
+                        <option>Preferência</option>
+                        <option>Identidade</option>
+                        <option>Projeto</option>
+                        <option>Fato</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={newMemText}
+                        onChange={e => setNewMemText(e.target.value)}
+                        placeholder="Ex: O usuário se chama Kelvin e quer respostas completas..."
+                        className="sm:col-span-3 bg-[#212121] border border-slate-700/60 rounded-xl px-4 py-2.5 text-xs text-slate-100 outline-none placeholder-slate-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={!newMemText.trim()}
+                      className="w-full py-2.5 bg-gradient-to-r from-purple-500 to-cyan-500 hover:opacity-90 disabled:opacity-40 text-white rounded-xl text-xs font-semibold shadow-md transition-all flex items-center justify-center space-x-2"
+                    >
+                      <Brain className="w-4 h-4" />
+                      <span>Salvar na Memória da SPASEX IA</span>
+                    </button>
+                  </form>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+                    <span>Fatos e Preferências Lembrados ({memories.length})</span>
+                    <span className="text-emerald-400">100% Persistente</span>
+                  </div>
+
+                  {memories.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-slate-500 bg-[#171717] rounded-3xl border border-slate-800">
+                      Nenhuma memória salva no momento. Adicione uma acima ou converse com a IA!
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5">
+                      {memories.map((mem) => (
+                        <div key={mem.id} className="bg-[#171717] border border-slate-800 hover:border-slate-700 rounded-2xl p-4 flex items-start justify-between space-x-4 transition-all">
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                {mem.category}
+                              </span>
+                              <span className="text-[10px] text-slate-500 font-mono">{mem.timestamp}</span>
+                            </div>
+                            <p className="text-xs text-slate-200 leading-relaxed">{mem.text}</p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteMemory(mem.id)}
+                            className="p-1.5 hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 rounded-lg transition-colors"
+                            title="Esquecer esta memória"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3. VIDEO STUDIO */}
+          {activeTab === 'video' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full space-y-6">
+                <h2 className="text-2xl font-bold text-slate-100">Estúdio de Vídeo Cinematográfico</h2>
+                <div className="bg-[#171717] border border-cyan-900/60 rounded-3xl p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <h3 className="text-lg font-bold text-cyan-300 flex items-center gap-2"><Brain className="w-5 h-5"/> Memória Criativa Local</h3>
+                      <p className="text-xs text-slate-400 mt-1">1.000 combinações de referência cinematográfica, pesquisáveis offline e sem API.</p>
+                    </div>
+                    <span className="text-[11px] px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">{VIDEO_KNOWLEDGE.length.toLocaleString('pt-BR')} referências</span>
+                  </div>
+                  <input value={videoMemoryQuery} onChange={e => setVideoMemoryQuery(e.target.value)} placeholder="Pesquisar na memória: iluminação, câmera, natureza..." className="w-full bg-[#212121] border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 outline-none"/>
+                  <div className="flex flex-wrap gap-2">
+                    {['cinematográfico','luz dourada','close-up','nave','natureza','neon'].map(tag => <button type="button" key={tag} onClick={() => setVideoMemoryQuery(tag)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs hover:bg-slate-700">{tag}</button>)}
+                  </div>
+                  <div className="border-t border-slate-800 pt-4 space-y-2">
+                    <p className="text-xs font-semibold text-slate-300">Ensinar preferências e referências próprias à memória</p>
+                    <textarea value={videoMemoryDraft} onChange={e => setVideoMemoryDraft(e.target.value)} rows={2} placeholder="Ex.: prefiro vídeos realistas, câmera suave e cores naturais..." className="w-full bg-[#212121] border border-slate-700 rounded-xl p-3 text-sm text-slate-100 outline-none resize-y"/>
+                    <button type="button" onClick={saveVideoMemoryNote} disabled={!videoMemoryDraft.trim()} className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-semibold">Salvar na memória local</button>
+                    <span className="text-xs text-slate-500 ml-2">{videoMemoryNotes.length} notas pessoais salvas neste navegador</span>
+                  </div>
+                  <button type="button" onClick={buildLocalVideoPlan} className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-sm font-bold flex items-center justify-center gap-2"><Sparkles className="w-4 h-4"/> Criar roteiro e prompt com a memória local</button>
+                  {videoLocalPlan && <div className="space-y-2">
+                    <textarea readOnly value={videoLocalPlan} rows={15} className="w-full bg-[#101010] border border-slate-700 rounded-xl p-4 text-xs leading-relaxed text-slate-200"/>
+                    <button type="button" onClick={() => navigator.clipboard?.writeText(videoLocalPlan)} className="px-4 py-2 rounded-xl border border-slate-700 text-cyan-300 text-xs font-semibold">Copiar roteiro e prompt</button>
+                  </div>}
+                  <p className="text-[11px] text-amber-300/80">Os roteiros são preparados localmente. A geração de vídeo é enviada à Agnes AI pelo servidor seguro Cloudflare; o aplicativo acompanha o processamento até o MP4 ficar pronto.</p>
+                </div>
+                <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 space-y-4">
+                  <form onSubmit={handleGenerateVideo} className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-300">Servidor seguro (Cloudflare Worker)</label>
+                      <input
+                        value={videoWorkerUrl}
+                        onChange={e => {
+                          setVideoWorkerUrl(e.target.value);
+                          try { localStorage.setItem('spasex_video_worker_url', e.target.value); } catch (err) {}
+                        }}
+                        placeholder="https://seu-worker.seu-subdominio.workers.dev"
+                        className="w-full bg-[#212121] border border-slate-800 rounded-xl px-4 py-3 text-xs text-slate-100 outline-none"
+                        inputMode="url"
+                      />
+                      <p className="text-[11px] text-slate-500">A URL é pública; as chaves secretas ficam somente no Cloudflare, nunca neste HTML.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => setVideoMode('short')} className={`py-3 rounded-xl border text-xs font-semibold ${videoMode === 'short' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-[#212121] border-slate-700 text-slate-400'}`}>Vídeo curto · 5 segundos</button>
+                      <button type="button" onClick={() => setVideoMode('story')} className={`py-3 rounded-xl border text-xs font-semibold ${videoMode === 'story' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-[#212121] border-slate-700 text-slate-400'}`}>História cinematográfica</button>
+                    </div>
+                    <textarea
+                      value={videoPrompt}
+                      onChange={e => setVideoPrompt(e.target.value)}
+                      rows={3}
+                      className="w-full bg-[#212121] border border-slate-800 rounded-2xl p-4 text-sm text-slate-100 outline-none resize-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={generatingVideo || !videoPrompt.trim()}
+                      className="w-full py-4 bg-white text-black hover:bg-slate-200 rounded-2xl font-semibold text-sm shadow-xl flex items-center justify-center space-x-2"
+                    >
+                      <Video className="w-5 h-5" />
+                      <span>{generatingVideo ? 'Sintetizando Vídeo...' : 'Gerar Vídeo via Internet'}</span>
+                    </button>
+                  </form>
+                  {videoStatusMessage && <div role="status" className="rounded-xl border border-slate-700 bg-[#101010] p-3 text-xs text-amber-200">{videoStatusMessage}</div>}
+                </div>
+
+                {videoResult && (
+                  <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 space-y-6">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                      <h3 className="font-bold text-lg text-slate-100">{videoResult.title}</h3>
+                      <a href={videoResult.videoUrl} download target="_blank" rel="noreferrer" className="px-4 py-2 bg-[#2a2a2a] text-cyan-300 rounded-xl text-xs font-semibold border border-slate-700 flex items-center space-x-2">
+                        <Download className="w-4 h-4" />
+                        <span>Baixar Vídeo (MP4)</span>
+                      </a>
+                    </div>
+                    <div className="relative rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-slate-800">
+                      <video src={videoResult.videoUrl} controls autoPlay loop muted className="w-full h-full object-cover" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4. BROWSER GRID */}
+          {activeTab === 'browser' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full space-y-6">
+                <div className="flex items-center space-x-3 bg-[#171717] p-3 rounded-2xl border border-slate-800">
+                  <Globe className="w-5 h-5 text-cyan-400" />
+                  <input type="text" value={browserUrl} readOnly className="bg-transparent flex-1 text-xs font-mono text-slate-300 outline-none" />
+                </div>
+                <div className="bg-[#171717] border border-slate-800 rounded-3xl p-8">
+                  <form onSubmit={handleBrowserSearch} className="flex space-x-3">
+                    <input type="text" value={browserSearchQuery} onChange={e => setBrowserSearchQuery(e.target.value)} placeholder="Pesquisar na internet..." className="w-full bg-[#212121] border border-slate-800 rounded-2xl px-4 py-3.5 text-sm text-slate-100 outline-none" />
+                    <button type="submit" className="bg-white text-black px-6 py-3.5 rounded-2xl font-semibold text-sm">Pesquisar</button>
+                  </form>
+                </div>
+                {browserResults.map((res, i) => (
+                  <div key={i} className="bg-[#171717] border border-slate-800 rounded-2xl p-5">
+                    <h4 className="font-bold text-slate-100">{res.title}</h4>
+                    <p className="text-sm text-slate-400 mt-1">{res.snippet}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 5. TASK AUTOMATOR */}
+          {activeTab === 'automator' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full space-y-6">
+                <h2 className="text-2xl font-bold text-slate-100">Automato de Tarefas</h2>
+                <div className="grid grid-cols-2 gap-4">
+                  {["Limpeza de Cache e RAM", "Diagnóstico de Rede"].map((t, i) => (
+                    <div key={i} className="bg-[#171717] border border-slate-800 rounded-3xl p-6">
+                      <h3 className="font-bold text-slate-100">{t}</h3>
+                      <button onClick={() => { setActiveTab('chat'); handleSendMessage(`Execute: ${t}`); }} className="mt-4 px-4 py-2 bg-[#2a2a2a] text-cyan-300 rounded-xl text-xs">Executar</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. VISION */}
+          {activeTab === 'vision' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full space-y-6">
+                <h2 className="text-2xl font-bold text-slate-100">Visão Computacional & Câmera</h2>
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 flex flex-col items-center justify-center">
+                    {selectedImage ? <img src={selectedImage} alt="Captured" className="max-h-48 rounded-xl object-contain" /> : <Camera className="w-12 h-12 text-cyan-400" />}
+                    <label className="mt-4 px-4 py-2 bg-[#2a2a2a] rounded-xl text-xs cursor-pointer text-slate-200">
+                      Enviar Imagem <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                    </label>
+                  </div>
+                  <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 flex flex-col justify-between">
+                    <textarea value={visionPrompt} onChange={e => setVisionPrompt(e.target.value)} rows={3} className="w-full bg-[#212121] border border-slate-800 rounded-2xl p-4 text-sm text-slate-100 outline-none" />
+                    <button onClick={analyzeVisionImage} disabled={!selectedImage || analyzingVision} className="py-3 bg-white text-black rounded-2xl text-sm font-semibold">Analisar com IA</button>
+                  </div>
+                </div>
+                {visionResult && <div className="bg-[#171717] p-6 rounded-3xl border border-slate-800"><p className="text-sm text-slate-200">{visionResult}</p></div>}
+              </div>
+            </div>
+          )}
+
+          {/* 7. TERMINAL */}
+          {activeTab === 'terminal' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6">
+              <div className="max-w-4xl mx-auto w-full h-full flex flex-col bg-[#171717] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden">
+                <div className="flex-1 p-6 font-mono text-xs overflow-y-auto space-y-2 text-slate-300">
+                  {terminalLogs.map((log, i) => <div key={i} className={log.startsWith('$') ? 'text-cyan-400 font-bold' : ''}>{log}</div>)}
+                </div>
+                <form onSubmit={handleTerminalSubmit} className="p-4 bg-[#212121] border-t border-slate-800 flex space-x-3">
+                  <input type="text" value={terminalInput} onChange={e => setTerminalInput(e.target.value)} placeholder="Digite comando..." className="flex-1 bg-transparent text-sm font-mono text-slate-100 outline-none" />
+                  <button type="submit" className="px-4 py-2 bg-[#2a2a2a] text-cyan-300 rounded-xl font-mono text-xs">Executar</button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* 8. FILES */}
+          {activeTab === 'files' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-4xl mx-auto w-full space-y-6">
+                <h2 className="text-2xl font-bold text-slate-100">Arquivos Quânticos</h2>
+                <div className="bg-[#171717] border border-slate-800 rounded-3xl overflow-hidden">
+                  {files.map((file, i) => (
+                    <div key={i} className="px-6 py-4 flex items-center justify-between text-sm border-b border-slate-800/80">
+                      <span className="font-medium text-slate-200">{file.name}</span>
+                      <span className="text-xs text-slate-400 font-mono">{file.size}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 9. SETTINGS */}
+          {activeTab === 'settings' && (
+            <div className="flex-1 flex flex-col h-full bg-[#212121] p-6 overflow-y-auto">
+              <div className="max-w-3xl mx-auto w-full space-y-6">
+                <h2 className="text-2xl font-bold text-slate-100">Configurações</h2>
+                
+                {/* AUDIO, VOICE SPEED & PITCH SETTINGS */}
+                <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 space-y-6">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <div className="flex items-center space-x-2">
+                      <Volume2 className="w-5 h-5 text-cyan-400" />
+                      <h3 className="text-base font-bold text-slate-100">Voz, Velocidade e Tom da IA</h3>
+                    </div>
+                    <button
+                      onClick={toggleVoiceMute}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-mono flex items-center space-x-2 transition-all ${
+                        voiceEnabled 
+                          ? 'bg-[#2a2a2a] border-slate-700 text-slate-300' 
+                          : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                      }`}
+                    >
+                      {voiceEnabled ? <Volume2 className="w-3.5 h-3.5 text-cyan-400" /> : <VolumeX className="w-3.5 h-3.5 text-rose-400" />}
+                      <span>{voiceEnabled ? 'Áudio Ativado' : 'Áudio Silenciado'}</span>
+                    </button>
+                  </div>
+
+                  <div className="text-sm text-cyan-300 font-medium">Voz feminina suave ativada</div>
+
+                  {/* SPEECH SPEED RATE */}
+                  <div className="space-y-3 border-t border-slate-800/80 pt-4">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-mono text-slate-400 uppercase tracking-wider flex items-center space-x-2">
+                        <Gauge className="w-4 h-4 text-cyan-400" />
+                        <span>Velocidade de Fala da IA</span>
+                      </label>
+                      <span className="px-2.5 py-1 bg-cyan-500/20 text-cyan-300 rounded-lg text-xs font-mono font-bold">
+                        {speechRate}x
+                      </span>
+                    </div>
+
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2.0"
+                      step="0.05"
+                      value={speechRate}
+                      onChange={(e) => updateSpeechRate(parseFloat(e.target.value))}
+                      className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+
+                    <div className="grid grid-cols-5 gap-2">
+                      {[0.75, 1.0, 1.25, 1.5, 2.0].map(r => (
+                        <button
+                          key={r}
+                          onClick={() => updateSpeechRate(r)}
+                          className={`py-1.5 rounded-xl text-xs font-mono transition-all border ${
+                            speechRate === r
+                              ? 'bg-cyan-500/25 border-cyan-500/50 text-cyan-300 font-bold'
+                              : 'bg-[#212121] border-slate-800 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {r}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* TESTE DA VOZ FEMININA */}
+                  <div className="pt-2">
+                    <button
+                      onClick={() => {
+                        if (!voiceEnabled) setVoiceEnabled(true);
+                        speakText("Olá! Esta é a demonstração da voz feminina suave e natural com a velocidade ajustada.", speechRate, femalePitch);
+                      }}
+                      className="w-full py-2.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 rounded-xl text-xs font-mono flex items-center justify-center space-x-2 transition-all font-semibold"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                      <span>Testar Voz Feminina Suave</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-[#171717] border border-slate-800 rounded-3xl p-6 space-y-6">
+                  <label className="text-sm font-semibold text-slate-200">Modo de Personalidade</label>
+                  <div className="grid grid-cols-2 gap-3">
+                    {["Maximum Efficiency", "Deep Internet Sync", "Autonomous Hacker", "Creative Engine"].map(mode => (
+                      <button key={mode} onClick={() => setSystemMode(mode)} className={`p-4 rounded-2xl border text-left ${systemMode === mode ? 'bg-[#2a2a2a] border-slate-700 text-cyan-300' : 'bg-[#212121] border-slate-800 text-slate-400'}`}>
+                        <div className="font-bold text-sm">{mode}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+      </main>
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')).render(<App />);
+</script></body></html>
