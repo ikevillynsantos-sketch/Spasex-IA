@@ -659,4 +659,49 @@ export default function App() {
                       <img
                         src={generationResult}
                         alt="Imagem gerada"
-                        className="result
+                                className="result"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {section === "settings" && (
+            <>
+              <div className="welcome">
+                <h1>Configurações</h1>
+                <p>Controle os recursos do seu sistema.</p>
+              </div>
+
+              <div className="section-card">
+                <div className="settings-row">
+                  <span>Resposta por voz</span>
+                  <input
+                    type="checkbox"
+                    checked={voiceEnabled}
+                    onChange={(event) =>
+                      setVoiceEnabled(event.target.checked)
+                    }
+                  />
+                </div>
+                <div className="settings-row">
+                  <span>Reconhecimento de voz</span>
+                  <span>Disponível pelo navegador</span>
+                </div>
+                <div className="settings-row">
+                  <span>Servidor da aplicação</span>
+                  <span>{status}</span>
+                </div>
+                <div className="settings-row">
+                  <span>Versão</span>
+                  <span>SPASEX IA 1.0</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  
